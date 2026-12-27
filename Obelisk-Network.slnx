@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Obelisk.Plugins.Network.csproj" />
+  <Project Path="server/Obelisk.Plugins.Network.Server.csproj" />
+  <Project Path="tests/Network.Tests.csproj" />
+  <Project Path="samples/Chat.csproj" />
+</Solution>

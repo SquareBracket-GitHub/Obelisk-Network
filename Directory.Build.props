@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>1.0.0-alpha</Version>
+    <ObeliskSource Condition="'$(ObeliskSource)' == '' and Exists('$(MSBuildThisFileDirectory)../Obelisk-Engine/src/Obelisk.Plugin')">$(MSBuildThisFileDirectory)../Obelisk-Engine</ObeliskSource>
+  </PropertyGroup>
+</Project>

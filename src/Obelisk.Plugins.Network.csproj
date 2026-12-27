@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Condition="'$(ObeliskSource)' != ''" Include="$(ObeliskSource)/src/Obelisk.Plugin/Obelisk.Plugin.csproj" />
+    <PackageReference Condition="'$(ObeliskSource)' == ''" Include="Obelisk.Plugin" Version="[1.0.0-beta]" />
+    <None Update="obelisk.plugin.json" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="Obelisk.Plugins.Network.Server" />
+  </ItemGroup>
+</Project>
