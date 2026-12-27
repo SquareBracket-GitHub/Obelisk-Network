@@ -6,18 +6,23 @@ Console.CancelKeyPress += (_, e) =>
     e.Cancel = true;
     stop.Cancel();
 };
-if (args is ["server"] or ["server", _])
+if (args is ["server"] or ["server", _, "--anonymous-lan"])
 {
     await using var server = new NetworkServer
     {
-        Address = args.Length == 2 ? System.Net.IPAddress.Parse(args[1]) : System.Net.IPAddress.Loopback
+        AllowAnonymousLanTesting = args.Length == 3,
+        Address = args.Length == 3 ? System.Net.IPAddress.Parse(args[1]) : System.Net.IPAddress.Loopback
     };
     server.Get("/health", () => new { ready = true });
     var messages = new Queue<string>();
-    server.On<string>("chat", (id, text) => messages.Enqueue($"{id:N} {text}"));
+    server.On<string>("chat", (id, text) =>
+    {
+        if (text.Length <= 1024 && !text.Any(char.IsControl))
+            messages.Enqueue($"{id:N} {text}");
+    });
     await server.StartAsync(8080);
     Console.WriteLine(server.Url);
-    while (!stop.IsCancellationRequested)
+    while (!stop.IsCancellationRequested && !server.Stopping.IsCancellationRequested)
     {
         server.PollEvents();
         while (messages.TryDequeue(out var message))

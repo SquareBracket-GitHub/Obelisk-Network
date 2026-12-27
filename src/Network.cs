@@ -108,12 +108,26 @@ public abstract class NetworkEndpoint
         }, token);
 }
 
+internal static class TransportPolicy
+{
+    internal static void Check(Uri uri, string? bearer)
+    {
+        if (!uri.IsAbsoluteUri || uri.UserInfo.Length != 0)
+            throw new ArgumentException("Use an absolute URI without embedded credentials.");
+        if (bearer == null) return;
+        if (string.IsNullOrWhiteSpace(bearer) || bearer.Any(c => c < 33 || c > 126))
+            throw new ArgumentException("Invalid bearer token.");
+        if (uri.Scheme is "http" or "ws" && !uri.IsLoopback)
+            throw new InvalidOperationException("Remote bearer credentials require HTTPS or WSS.");
+    }
+}
+
 public sealed class NetworkHttp : IDisposable
 {
     private readonly HttpClient _http;
     public NetworkHttp(string? bearerToken = null, TimeSpan? timeout = null, int maxResponseBytes = 1048576)
     {
-        _http = new HttpClient { Timeout = timeout ?? TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = maxResponseBytes };
+        _http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = timeout ?? TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = maxResponseBytes };
         if (bearerToken != null) _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
     }
 
@@ -126,8 +140,9 @@ public sealed class NetworkHttp : IDisposable
     private async Task<T> Request<T>(HttpRequestMessage request, CancellationToken token)
     {
         using (request)
-        using (var response = await _http.SendAsync(request, token).ConfigureAwait(false))
         {
+            TransportPolicy.Check(request.RequestUri!, _http.DefaultRequestHeaders.Authorization?.Parameter);
+            using var response = await _http.SendAsync(request, token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<T>(token).ConfigureAwait(false)
                 ?? throw new JsonException("Expected a JSON response.");

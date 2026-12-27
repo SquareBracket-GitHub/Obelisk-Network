@@ -1,4 +1,4 @@
-# Obelisk Network 1.0.0-alpha
+# Obelisk Network 1.0.0-alpha.1
 
 Official opt-in plugin for the Obelisk 1.0 contract (>=1.0.0, <1.1.0). Tested with the engine 1.0.0-beta checkout. Use .NET 10 and keep Obelisk-Engine on feature/v1.0.0 beside Obelisk-Network, or set ObeliskSource to its absolute directory. The fallback package reference requires a feed containing the beta.
 
@@ -35,4 +35,12 @@ dotnet run --project samples -- server
 dotnet run --project samples -- ws://127.0.0.1:8080/ws
 ```
 
-For a trusted LAN test append the server's LAN IP after server and use that IP in the client URL. The chat demo uses anonymous plaintext connections. Send /ping to measure round-trip time. Stop with Ctrl+C.
+For trusted LAN testing only, use `dotnet run --project samples -- server 192.168.0.10 --anonymous-lan` with the actual interface address. Use that IP in the client URL. The chat demo uses anonymous plaintext connections. Send /ping to measure round-trip time. Stop with Ctrl+C.
+
+## Security defaults in 1.0.0-alpha.1
+
+Remote listeners require a certificate and a bearer validator. Only the explicit AllowAnonymousLanTesting setting permits an anonymous remote listener. Use it exclusively on a trusted test network. Configure HTTP and WebSocket clients with HTTPS and WSS for remote credentials. Use one NetworkHttp per trusted service, since its bearer token is sent to each requested destination. Automatic HTTP redirects and cookies are disabled.
+
+When a WebSocket request carries an Origin header, the server requires an exact entry in AllowedOrigins (scheme, host and port). Native clients can omit Origin. Authentication checks the initial request. The application must enforce authorization, revoke active sessions when needed and validate message contents. Retry delays increase with consecutive connection failures and include jitter.
+
+The sample observes NetworkServer.Stopping so the hosting process can shut down on SIGTERM.

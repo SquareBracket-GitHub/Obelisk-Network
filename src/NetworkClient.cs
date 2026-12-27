@@ -15,7 +15,8 @@ public sealed class NetworkClient(NetworkOptions? options = null) : NetworkEndpo
 
     public Task ConnectAsync(string url, string? bearerToken = null, CancellationToken token = default)
     {
-        var uri = new Uri(url);
+        var uri = new Uri(url, UriKind.Absolute);
+        TransportPolicy.Check(uri, bearerToken);
         if (uri.Scheme is not ("ws" or "wss")) throw new ArgumentException("Expected ws or wss.", nameof(url));
         lock (_gate)
         {
@@ -32,6 +33,7 @@ public sealed class NetworkClient(NetworkOptions? options = null) : NetworkEndpo
     private async Task RunAsync(Uri uri, string? bearer, TaskCompletionSource ready,
         CancellationToken initial, CancellationToken stop)
     {
+        var failures = 0;
         try
         {
             while (!stop.IsCancellationRequested)
@@ -47,6 +49,7 @@ public sealed class NetworkClient(NetworkOptions? options = null) : NetworkEndpo
                         await socket.ConnectAsync(uri, timeout.Token).ConfigureAwait(false);
                     }
                     var peer = new Peer(socket, Options, this);
+                    failures = 0;
                     _peer = peer;
                     ready.TrySetResult();
                     await Connected(peer.Id, stop).ConfigureAwait(false);
@@ -70,7 +73,11 @@ public sealed class NetworkClient(NetworkOptions? options = null) : NetworkEndpo
                     if (old != null) await Disconnected(old.Id, stop).ConfigureAwait(false);
                 }
                 if (!Options.AutoReconnect) return;
-                await Task.Delay(Options.RetryDelay, stop).ConfigureAwait(false);
+                var delay = Options.RetryDelay.TotalMilliseconds * (1 << Math.Min(failures, 5));
+                var ceiling = Math.Max(30000, Options.RetryDelay.TotalMilliseconds);
+                var jitter = 0.8 + Random.Shared.NextDouble() * 0.2;
+                await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(delay, ceiling) * jitter), stop).ConfigureAwait(false);
+                failures = Math.Min(failures + 1, 5);
             }
         }
         catch (Exception) when (stop.IsCancellationRequested) { }

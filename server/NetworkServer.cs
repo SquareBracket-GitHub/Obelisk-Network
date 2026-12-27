@@ -20,6 +20,9 @@ public sealed class NetworkServer(NetworkOptions? options = null) : NetworkEndpo
     private WebApplication? _app;
     private bool _disposed;
     public IPAddress Address { get; init; } = IPAddress.Loopback;
+    public bool AllowAnonymousLanTesting { get; init; }
+    public IReadOnlyCollection<string> AllowedOrigins { get; init; } = Array.Empty<string>();
+    public CancellationToken Stopping => _app?.Lifetime.ApplicationStopping ?? CancellationToken.None;
     public X509Certificate2? Certificate { get; init; }
     public Func<string?, bool>? Authenticate { get; init; }
     public IReadOnlyCollection<Guid> Clients => _clients.Keys.ToArray();
@@ -35,10 +38,22 @@ public sealed class NetworkServer(NetworkOptions? options = null) : NetworkEndpo
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_app != null) throw new InvalidOperationException("Server already started.");
+            if (!IPAddress.IsLoopback(Address))
+            {
+                if (Authenticate == null && !AllowAnonymousLanTesting)
+                    throw new InvalidOperationException("Remote listeners require authentication.");
+                if (Certificate == null && (Authenticate != null || !AllowAnonymousLanTesting))
+                    throw new InvalidOperationException("Remote authenticated listeners require TLS.");
+            }
+            var origins = new HashSet<string>(AllowedOrigins, StringComparer.OrdinalIgnoreCase);
             var builder = WebApplication.CreateSlimBuilder();
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(config =>
             {
+                config.Configure(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+                config.Limits.MaxConcurrentConnections = (long)Options.MaxClients + 32;
+                config.Limits.MaxConcurrentUpgradedConnections = Options.MaxClients;
+                config.Limits.RequestHeadersTimeout = Options.Timeout;
                 config.Limits.MaxRequestBodySize = Options.MaxBytes;
                 config.Listen(Address, port, listen =>
                 {
@@ -61,9 +76,16 @@ public sealed class NetworkServer(NetworkOptions? options = null) : NetworkEndpo
                 app.UseRateLimiter();
                 app.Use(async (context, next) =>
                 {
-                    var header = context.Request.Headers.Authorization.ToString();
+                    var headers = context.Request.Headers;
+                    if (context.Request.Path.StartsWithSegments("/ws") && headers.ContainsKey("Origin") &&
+                        (headers.Origin.Count != 1 || !origins.Contains(headers.Origin.ToString())))
+                    {
+                        context.Response.StatusCode = 403;
+                        return;
+                    }
+                    var header = headers.Authorization.Count == 1 ? headers.Authorization.ToString() : "";
                     var bearer = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..] : null;
-                    if (Authenticate != null && !Authenticate(bearer))
+                    if (Authenticate != null && (string.IsNullOrWhiteSpace(bearer) || !Authenticate(bearer)))
                     {
                         context.Response.StatusCode = 401;
                         return;
