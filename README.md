@@ -1,14 +1,14 @@
 # Obelisk Network
 
-**1.0.0-alpha.1** · Official opt-in networking plugin for Obelisk Engine · .NET 10
+**1.0.0** · Official opt-in networking plugin for Obelisk Engine · .NET 10
 
 Use HTTP for requests with a single response, such as fetching a leaderboard. Use WebSockets for ongoing exchanges, such as chat or lobby updates. The client library runs inside a game. A separate server library runs Kestrel without a game window or GPU.
 
-The plugin manifest targets the engine contract `>=1.0.0, <1.1.0`. The tested engine checkout is `1.0.0-beta`.
+The plugin manifest targets the engine contract `>=1.0.0, <1.1.0`. The tested engine checkout is `1.0.0`.
 
 ## Run a local chat
 
-Install the .NET 10 SDK. Place the [Obelisk Engine checkout](https://github.com/SquareBracket-GitHub/Obelisk-Engine/tree/feature/v1.0.0) beside this repository in a directory named `Obelisk-Engine`. Alternatively, set the `ObeliskSource` environment variable to its absolute path. Without a source checkout, restore requires a package feed containing `Obelisk.Plugin 1.0.0-beta`.
+Install the .NET 10 SDK. Place the [Obelisk Engine checkout](https://github.com/SquareBracket-GitHub/Obelisk-Engine/tree/feature/v1.0.0) beside this repository in a directory named `Obelisk-Engine`. Alternatively, set the `ObeliskSource` environment variable to its absolute path. Without a source checkout, restore requires a package feed containing `Obelisk.Plugin 1.0.0`.
 
 Run these commands from the repository root in the first terminal.
 
